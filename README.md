@@ -19,7 +19,7 @@ Design and the reasons behind it: [PLAN.md](PLAN.md).
 - Isolation: the email comes only from a verified JWT, never from the agent. If live JWTs for two different allowed emails exist, the tool refuses. `--db` and every path into `<dataDir>` are refused, also through symlinks. On the server, a device token works only together with an Access identity for the same email.
 - Nothing irreversible: every command Etude marks destructive (it needs `--yes`: deletes, prunes, type and scheduler resets) and `card reset` are refused, with no approval path. The refusal names the archive equivalent (`deck archive`, `item archive`, `note archive`, `card suspend`). Deleting is done by the user in the Etude app.
 - AI grading is off by default. With `aiGrading: true` in the plugin config, the plugin points the collection's grader at the Etude server's AI proxy (`/v1/ai/chat/completions`): the provider key stays a Worker secret, the forwarded Access identity authorizes each call, and the Worker fixes model and effort. `study answer` then grades open answers with AI and `settings test-ai` works. Either way `settings set|unset ai.*`, `settings key` and `settings chatgpt` are refused, so the agent cannot point grading at another provider. When off, the runner answers any request to `/v1/ai/` itself with 403, so grading settings that sync in from the browser cannot use it; the agent grades in the chat and records the result with `study rate`.
-- Not available to the agent: sign-in and Sync setup (the plugin owns them), `account` changes, `serve`, `update`, `market publish` and `market index`, and `agent ask`.
+- Not available to the agent: sign-in and Sync setup (the plugin owns them), `account` changes, `serve`, `update`, `market publish` and `market index`, `agent ask`, `mcp`, `settings consent`, the `folder` group (files on the computer outside the collection), and in `share`, `plugin` and `agents` everything except the read-only verbs (sharing reaches other people and `share stop` deletes a space on the server; plugins run code; agent profiles pick an AI provider). `note canvas delete` and `activity off --delete` count as irreversible.
 - The runner gets a minimal environment (no DSH secrets), a 256 MB heap cap and a timeout.
 
 ## The Etude skill
@@ -77,7 +77,7 @@ A second skill, `etude-cert` ([cert/SKILL.md](cert/SKILL.md)), turns an exam gui
            # etudeRoot: /path/to/etude          # skip the Etude download (needs its CLI deps)
    ```
 
-3. Restart DSH. On first start the plugin downloads Node 24.22.2, Etude 3.1.2 and its four CLI packages, checks every hash and writes `<dataDir>/runtime/etude-3.1.2/.ready-2`. The log says `dsh-etude: Etude 3.1.2 ready (250 commands)`.
+3. Restart DSH. On first start the plugin downloads Node 24.22.2, Etude 3.3.0 and its four CLI packages, checks every hash and writes `<dataDir>/runtime/etude-3.3.0/.ready-2`. The log says `dsh-etude: Etude 3.3.0 ready (362 commands)`.
 
 4. Open DSH in the browser once (that delivers the JWT), then ask the agent something like "which Etude decks do I have?". The first call links the collection; the result notes "Linked this collection to the Etude account …".
 
@@ -109,7 +109,7 @@ Background: [Linked App Token](https://developers.cloudflare.com/cloudflare-one/
 2. Optional: remove the Linked App Token policy from the Etude Access app.
 3. Optional: sign the plugin's device out of the Etude account (Etude app, Settings, Account, Devices: the device is called "Etude desktop"), and delete `<dataDir>` (`/data/.dsh/dsh-etude` by default). The cards stay in the Etude account; the local copy is only a synced device.
 
-To go back to an older plugin version, check out that commit; the runtime of each Etude version lives in its own directory, so versions do not overwrite each other.
+To go back to an older plugin version, check out that commit; the runtime of each Etude version lives in its own directory, so versions do not overwrite each other. The collection itself does not go back: a newer Etude upgrades `etude.db` when it opens it, so restore a copy of `<dataDir>/users` from before the bump as well.
 
 ## Upgrading Etude
 
@@ -128,7 +128,7 @@ npm test                                   # unit and skill tests (access, ident
 ETUDE_TEST_NODE=/path/to/node24 ETUDE_TEST_ROOT=/path/to/etude npm test   # plus end to end
 ```
 
-The end-to-end tests run etude-cloudflare's real `worker.js` (expected at `../etude-cloudflare`) on a D1 stand-in over `node:sqlite`, behind a fake Access edge that implements Linked App Token. They cover the first link and a card reaching a second device of the same person, a second person's separate account, a device token refused under another identity or without one, the refusal with two people on one DSH, a refused delete that changes nothing next to a working archive, AI grading staying off, pack import from the workspace, and the local-only path without a fresh identity. `test/skill.test.mjs` checks that the skill provider is registered and that the pinned version equals `../etude-cloudflare/etude.ref`. A runtime installed by the plugin works as `ETUDE_TEST_NODE=<dataDir>/runtime/node-v24.22.2/bin/node ETUDE_TEST_ROOT=<dataDir>/runtime/etude-3.1.2`.
+The end-to-end tests run etude-cloudflare's real `worker.js` (expected at `../etude-cloudflare`) on a D1 stand-in over `node:sqlite`, behind a fake Access edge that implements Linked App Token. They cover the first link and a card reaching a second device of the same person, a second person's separate account, a device token refused under another identity or without one, the refusal with two people on one DSH, a refused delete that changes nothing next to a working archive, AI grading staying off, pack import from the workspace, and the local-only path without a fresh identity. `test/skill.test.mjs` checks that the skill provider is registered and that the pinned version equals `../etude-cloudflare/etude.ref`. A runtime installed by the plugin works as `ETUDE_TEST_NODE=<dataDir>/runtime/node-v24.22.2/bin/node ETUDE_TEST_ROOT=<dataDir>/runtime/etude-3.3.0`.
 
 ## License
 

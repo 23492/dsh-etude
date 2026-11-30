@@ -95,6 +95,10 @@ const catalog = indexCatalog({
     { name: 'settings', defaultVerb: 'get' },
     { name: 'sync', defaultVerb: 'status' },
     { name: 'account', defaultVerb: 'status' },
+    { name: 'share', defaultVerb: 'list' },
+    { name: 'plugin', defaultVerb: 'list' },
+    { name: 'agents', defaultVerb: 'list' },
+    { name: 'folder', defaultVerb: 'list' },
   ],
   commands: [
     { name: 'deck list' },
@@ -116,6 +120,24 @@ const catalog = indexCatalog({
     { name: 'settings set', writes: true },
     { name: 'settings unset', writes: true },
     { name: 'settings test-ai' },
+    { name: 'share list' },
+    { name: 'share who' },
+    { name: 'share invite', writes: true },
+    { name: 'share stop', writes: true },
+    { name: 'share remove', writes: true },
+    { name: 'plugin list' },
+    { name: 'plugin install', writes: true },
+    { name: 'plugin permissions', writes: true },
+    { name: 'agents list' },
+    { name: 'agents add', writes: true },
+    { name: 'folder list' },
+    { name: 'folder write', writes: true },
+    { name: 'folder sync on', writes: true },
+    { name: 'mcp' },
+    { name: 'settings consent agree', writes: true },
+    { name: 'note canvas delete', writes: true },
+    { name: 'note kanban add', writes: true },
+    { name: 'activity off', writes: true },
   ],
 })
 
@@ -154,6 +176,34 @@ test('policy: irreversible commands are refused with the archive equivalent, als
   assert.throws(() => checkInvocation(catalog, ['card', 'reset', '1'], env), /card","suspend"/)
   assert.throws(() => checkInvocation(catalog, ['type', 'folder', 'delete', 'A'], env), /irreversible/)
   assert.deepEqual(checkInvocation(catalog, ['item', 'archive', 'x', '--yes'], env).argv, ['item', 'archive', 'x'])
+})
+
+test('policy (Etude 3.3): sharing, plugins, agents, folders, mcp and AI consent stay with the user', () => {
+  const env = { cwd: tmpdir(), dataDir: '/data/.dsh/dsh-etude' }
+  for (const argv of [
+    ['share', 'invite', 'Space', 'bob@x.test'],
+    ['share', 'stop', 'Space'],
+    ['share', 'remove', 'Space', 'bob@x.test'],
+    ['plugin', 'install', 'some-plugin'],
+    ['plugin', 'permissions', 'p', '--grant', 'net'],
+    ['agents', 'add', 'Bot'],
+    ['folder'],
+    ['folder', 'write', '/home/u/x.md'],
+    ['folder', 'sync', 'on', '/home/u'],
+    ['mcp'],
+    ['settings', 'consent', 'agree', 'openai'],
+  ]) {
+    assert.throws(() => checkInvocation(catalog, argv, env), PolicyError, argv.join(' '))
+  }
+  assert.throws(() => checkInvocation(catalog, ['share', 'stop', 'S'], env), /reaches other people.*Allowed: share list/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'delete', 'C', 'e1'], env), /irreversible/)
+  assert.throws(() => checkInvocation(catalog, ['activity', 'off', '--delete'], env), /without --delete/)
+  assert.equal(checkInvocation(catalog, ['activity', 'off'], env).cmd.name, 'activity off')
+  assert.equal(checkInvocation(catalog, ['share'], env).cmd.name, 'share list')
+  assert.equal(checkInvocation(catalog, ['share', 'who'], env).cmd.name, 'share who')
+  assert.equal(checkInvocation(catalog, ['plugin', 'list'], env).cmd.name, 'plugin list')
+  assert.equal(checkInvocation(catalog, ['agents'], env).cmd.name, 'agents list')
+  assert.equal(checkInvocation(catalog, ['note', 'kanban', 'add', 'Board', 'Card'], env).writes, true)
 })
 
 test('policy: AI grading settings are refused, other settings are not', () => {
