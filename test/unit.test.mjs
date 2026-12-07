@@ -99,6 +99,7 @@ const catalog = indexCatalog({
     { name: 'plugin', defaultVerb: 'list' },
     { name: 'agents', defaultVerb: 'list' },
     { name: 'folder', defaultVerb: 'list' },
+    { name: 'agenda', defaultVerb: 'list' },
   ],
   commands: [
     { name: 'deck list' },
@@ -138,6 +139,10 @@ const catalog = indexCatalog({
     { name: 'note canvas delete', writes: true },
     { name: 'note kanban add', writes: true },
     { name: 'activity off', writes: true },
+    { name: 'agenda list' },
+    { name: 'agenda export', writes: true },
+    { name: 'sync password', writes: true },
+    { name: 'account credits', writes: true },
   ],
 })
 
@@ -204,6 +209,16 @@ test('policy (Etude 3.3): sharing, plugins, agents, folders, mcp and AI consent 
   assert.equal(checkInvocation(catalog, ['plugin', 'list'], env).cmd.name, 'plugin list')
   assert.equal(checkInvocation(catalog, ['agents'], env).cmd.name, 'agents list')
   assert.equal(checkInvocation(catalog, ['note', 'kanban', 'add', 'Board', 'Card'], env).writes, true)
+})
+
+test('policy (Etude 3.6): the agenda runs; the Sync password and AI credits stay with the user', () => {
+  const env = { cwd: tmpdir(), dataDir: '/data/.dsh/dsh-etude' }
+  assert.equal(checkInvocation(catalog, ['agenda'], env).cmd.name, 'agenda list')
+  assert.equal(checkInvocation(catalog, ['agenda', 'export', '-o', 'agenda.ics'], env).writes, true)
+  assert.throws(() => checkInvocation(catalog, ['agenda', 'export', '-o', '/data/.dsh/dsh-etude/users/x.ics'], env), /data directory/)
+  assert.throws(() => checkInvocation(catalog, ['sync', 'password'], env), /Allowed: sync status, sync now/)
+  assert.throws(() => checkInvocation(catalog, ['account', 'credits'], env), /payments are the user's/)
+  assert.throws(() => checkInvocation(catalog, ['account', 'credits', '--buy', '10k'], env), PolicyError)
 })
 
 test('policy: AI grading settings are refused, other settings are not', () => {
