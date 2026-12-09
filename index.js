@@ -180,7 +180,7 @@ export function apply(ctx, config = {}) {
           const cwd = cwdOf(exec)
           let checked
           try {
-            checked = checkInvocation(rt.index, argv, { cwd, dataDir, aiGrading })
+            checked = checkInvocation(rt.index, argv, { cwd, dataDir, aiGrading, stdin: typeof args.stdin === 'string' ? args.stdin : '' })
           } catch (e) {
             if (e instanceof PolicyError) return fail(e.message)
             throw e
