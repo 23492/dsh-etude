@@ -262,6 +262,11 @@ test('policy (Etude 3.8): note canvas batch runs adds and edits, never a delete'
   assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', '-'], { ...env, stdin: del }), /delete operation/)
   assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', '-'], env), /JSON array/)
   assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C'], env), /JSON array/)
+  // An op without `action` is a delete when it has `elements` (the CLI's own rule); unknown actions and non-objects are refused too.
+  for (const bad of [[{ elements: ['e1'] }], [{ action: 'add', type: 'text' }, { elements: ['e1'] }], [{ action: 'remove', element: 'e1' }], [{ action: 'Delete', element: 'e1' }], ['e1'], [null]]) {
+    assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', JSON.stringify(bad)], env), /not available here/, JSON.stringify(bad))
+  }
+  assert.equal(checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', JSON.stringify([{ type: 'text', text: 'A' }, { element: 'e1', text: 'B' }])], env).writes, true)
   const pic = JSON.stringify([{ action: 'add', type: 'image', file: '/data/.dsh/dsh-etude/users/bob/etude.db' }])
   assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', pic], env), /data directory/)
 })
