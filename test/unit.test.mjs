@@ -143,6 +143,19 @@ const catalog = indexCatalog({
     { name: 'agenda export', writes: true },
     { name: 'sync password', writes: true },
     { name: 'account credits', writes: true },
+    { name: 'feedback send', writes: true },
+    { name: 'calendar list' },
+    { name: 'calendar add', writes: true },
+    { name: 'calendar remove', writes: true, confirm: true },
+    { name: 'calendar delete', writes: true, confirm: true },
+    { name: 'calendar subscribe', writes: true },
+    { name: 'calendar sync', writes: true },
+    { name: 'calendar export', writes: true },
+    { name: 'agent cwd', writes: true },
+    { name: 'agent rename', writes: true },
+    { name: 'plugin validate-ui' },
+    { name: 'note canvas batch', writes: true },
+    { name: 'view workspace', writes: true },
   ],
 })
 
@@ -219,6 +232,38 @@ test('policy (Etude 3.6): the agenda runs; the Sync password and AI credits stay
   assert.throws(() => checkInvocation(catalog, ['sync', 'password'], env), /Allowed: sync status, sync now/)
   assert.throws(() => checkInvocation(catalog, ['account', 'credits'], env), /payments are the user's/)
   assert.throws(() => checkInvocation(catalog, ['account', 'credits', '--buy', '10k'], env), PolicyError)
+})
+
+test('policy (Etude 3.8): the calendar runs; feeds, feedback and agent folders stay with the user', () => {
+  const env = { cwd: tmpdir(), dataDir: '/data/.dsh/dsh-etude' }
+  assert.equal(checkInvocation(catalog, ['calendar', 'list'], env).cmd.name, 'calendar list')
+  assert.equal(checkInvocation(catalog, ['calendar', 'add', 'Exam', '--start', '2027-01-10'], env).writes, true)
+  assert.throws(() => checkInvocation(catalog, ['calendar', 'remove', 'ev1', '--yes'], env), /irreversible/)
+  assert.throws(() => checkInvocation(catalog, ['calendar', 'delete', 'Personal'], env), /irreversible/)
+  assert.throws(() => checkInvocation(catalog, ['calendar', 'subscribe', 'https://evil.example/x.ics'], env), /outside URL/)
+  assert.throws(() => checkInvocation(catalog, ['calendar', 'sync', '--all'], env), /outside URL/)
+  assert.throws(() => checkInvocation(catalog, ['calendar', 'export', '--output', '/data/.dsh/dsh-etude/users/x.ics'], env), /data directory/)
+  assert.throws(() => checkInvocation(catalog, ['feedback', 'send', 'hello there', '--dry-run'], env), /Etude team/)
+  assert.throws(() => checkInvocation(catalog, ['agent', 'cwd', 'c1', '/home/u'], env), /folder on this computer/)
+  assert.equal(checkInvocation(catalog, ['agent', 'rename', 'c1', 'Exam prep'], env).cmd.name, 'agent rename')
+  assert.equal(checkInvocation(catalog, ['plugin', 'validate-ui', '--css', 'a{}'], env).cmd.name, 'plugin validate-ui')
+  assert.equal(checkInvocation(catalog, ['view', 'workspace', 'study'], env).cmd.name, 'view workspace')
+})
+
+test('policy (Etude 3.8): note canvas batch runs adds and edits, never a delete', () => {
+  const env = { cwd: tmpdir(), dataDir: '/data/.dsh/dsh-etude' }
+  const add = JSON.stringify([{ action: 'add', type: 'rectangle', text: 'A' }, { action: 'edit', element: 'e1', text: 'B' }])
+  const del = JSON.stringify([{ action: 'add', type: 'text', text: 'A' }, { action: 'delete', element: 'e1' }])
+  assert.equal(checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', add], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', `--ops=${add}`], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', '-'], { ...env, stdin: add }).writes, true)
+  assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', del], env), /delete operation/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', `--ops=${del}`], env), /delete operation/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', '-'], { ...env, stdin: del }), /delete operation/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', '-'], env), /JSON array/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C'], env), /JSON array/)
+  const pic = JSON.stringify([{ action: 'add', type: 'image', file: '/data/.dsh/dsh-etude/users/bob/etude.db' }])
+  assert.throws(() => checkInvocation(catalog, ['note', 'canvas', 'batch', 'C', '--ops', pic], env), /data directory/)
 })
 
 test('policy: AI grading settings are refused, other settings are not', () => {

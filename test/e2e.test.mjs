@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { DatabaseSync } from 'node:sqlite'
 import * as plugin from '../index.js'
 import { userKey } from '../lib/identity.js'
 import { startTeam, startEdge, DSH_AUD } from './support/edge.mjs'
@@ -175,6 +176,34 @@ test('a pack file from the workspace imports; study next and stats work', { skip
   assert.equal(imp.result.exitCode, 0, imp.result.stderr)
   assert.equal((await alice.call({ args: ['study', 'next'] })).result.exitCode, 0)
   assert.equal((await alice.call({ args: ['stats', 'overview'] })).result.exitCode, 0)
+})
+
+test('Etude 3.8 sync: an Ask chat from her browser reaches the DSH collection, also once a card syncs after it', { skip }, async () => {
+  const carol = await instance('carol', ['carol@x.test'])
+  await carol.request(team.sign({ email: 'carol@x.test' }))
+  assert.equal((await carol.call({ args: ['deck', 'list'] })).result.exitCode, 0)
+  const dev = await linkDevice('carol@x.test')
+  await dev.etude('deck', 'list')
+  // A chat as the app writes it (agent_conversations and agent_messages joined the sync log in 3.8).
+  const db = new DatabaseSync(join(dev.home, 'etude.db'))
+  const t = new Date().toISOString()
+  db.prepare("INSERT INTO agent_conversations (id, title, model, created, updated) VALUES ('conv-e2e', 'Exam plan', NULL, ?, ?)").run(t, t)
+  db.prepare("INSERT INTO agent_messages (conversation_id, role, content, created) VALUES ('conv-e2e', 'user', ?, ?)").run(JSON.stringify('which deck first?'), t)
+  db.close()
+  const pushed = await dev.job(['sync', 'now'], 'sync now', true)
+  assert.equal(pushed.exitCode, 0, pushed.stderr)
+
+  const list = await carol.call({ args: ['agent', 'list'] })
+  assert.equal(list.result.exitCode, 0, list.result.stderr)
+  assert.match(list.result.stdout, /Exam plan/)
+  const show = await carol.call({ args: ['agent', 'show', 'conv-e2e'] })
+  assert.equal(show.result.exitCode, 0, show.result.stderr)
+  assert.match(show.result.stdout, /which deck first/)
+  // The DSH side keeps syncing both ways after the chat arrived.
+  const add = await carol.call({ args: ['item', 'add', '--deck', 'Exam', '--front', 'q', '--back', 'a', '--id', 'ex.q'] })
+  assert.equal(add.result.exitCode, 0, add.result.stderr)
+  assert.equal(add.result.sync.pushed, true)
+  assert.ok(JSON.stringify(await dev.etude('item', 'list')).includes('ex.q'))
 })
 
 test('expired identity: the command still runs locally and says sync waits', { skip }, async () => {
