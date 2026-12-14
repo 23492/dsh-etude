@@ -156,6 +156,14 @@ const catalog = indexCatalog({
     { name: 'plugin validate-ui' },
     { name: 'note canvas batch', writes: true },
     { name: 'view workspace', writes: true },
+    { name: 'agent btw', writes: true },
+    { name: 'agent edit', writes: true },
+    { name: 'agent search' },
+    { name: 'skill list' },
+    { name: 'skill install', writes: true },
+    { name: 'note db row-add', writes: true },
+    { name: 'note db row-rm', writes: true, confirm: true },
+    { name: 'home spread-backlog', writes: true },
   ],
 })
 
@@ -248,6 +256,18 @@ test('policy (Etude 3.8): the calendar runs; feeds, feedback and agent folders s
   assert.equal(checkInvocation(catalog, ['agent', 'rename', 'c1', 'Exam prep'], env).cmd.name, 'agent rename')
   assert.equal(checkInvocation(catalog, ['plugin', 'validate-ui', '--css', 'a{}'], env).cmd.name, 'plugin validate-ui')
   assert.equal(checkInvocation(catalog, ['view', 'workspace', 'study'], env).cmd.name, 'view workspace')
+})
+
+test('policy (Etude 3.8.24): databases and the backlog spread run; the side chat, message edits and skill installs stay with the user', () => {
+  const env = { cwd: tmpdir(), dataDir: '/data/.dsh/dsh-etude' }
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'row-add', 'Reading', '--data', '{}'], env).writes, true)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'row-rm', 'Reading', 'r1', '--yes'], env), /irreversible/)
+  assert.equal(checkInvocation(catalog, ['home', 'spread-backlog', '--days', '5'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['agent', 'search', 'exam'], env).cmd.name, 'agent search')
+  assert.throws(() => checkInvocation(catalog, ['agent', 'btw', 'c1', 'what', 'is', 'this'], env), /assistant/)
+  assert.throws(() => checkInvocation(catalog, ['agent', 'edit', 'c1', 'm1', 'new words'], env), /assistant/)
+  assert.equal(checkInvocation(catalog, ['skill', 'list'], env).cmd.name, 'skill list')
+  assert.throws(() => checkInvocation(catalog, ['skill', 'install', 'etude', '--target', 'claude'], env), /folder on this computer/)
 })
 
 test('policy (Etude 3.8): note canvas batch runs adds and edits, never a delete', () => {
