@@ -77,7 +77,7 @@ A second skill, `etude-cert` ([cert/SKILL.md](cert/SKILL.md)), turns an exam gui
            # etudeRoot: /path/to/etude          # skip the Etude download (needs its CLI deps)
    ```
 
-3. Restart DSH. On first start the plugin downloads Node 24.22.2, Etude 3.8.24 and its five CLI packages, checks every hash and writes `<dataDir>/runtime/etude-3.8.24/.ready-3`. The log says `dsh-etude: Etude 3.8.24 ready (423 commands)`.
+3. Restart DSH. On first start the plugin downloads Node 24.22.2, Etude 3.8.25 and its five CLI packages, checks every hash and writes `<dataDir>/runtime/etude-3.8.25/.ready-3`. The log says `dsh-etude: Etude 3.8.25 ready (423 commands)`.
 
 4. Open DSH in the browser once (that delivers the JWT), then ask the agent something like "which Etude decks do I have?". The first call links the collection; the result notes "Linked this collection to the Etude account …".
 
@@ -119,7 +119,7 @@ Bump the pin together with `etude.ref` of the Sync server, so the client is the 
 node scripts/manifest-from-tag.mjs v3.1.3 v24.22.2   # rewrites lib/manifest.js with fresh hashes
 ```
 
-Check that the CLI still imports only the packages listed in `scripts/manifest-from-tag.mjs` (`ROOTS`).
+Check that the CLI still imports only the packages listed in `scripts/manifest-from-tag.mjs` (`ROOTS`). etude-cloudflare's CI does this for every new Etude release (`scripts/dsh-etude-check.mjs` there): it installs the release with this plugin's `ensureRuntime`, scans the CLI's imports, runs the new commands through `lib/policy.js` and opens an issue "dsh-etude needs work for Etude <tag>" when something is missing or a new command needs a look.
 
 ## Tests
 
@@ -128,7 +128,7 @@ npm test                                   # unit and skill tests (access, ident
 ETUDE_TEST_NODE=/path/to/node24 ETUDE_TEST_ROOT=/path/to/etude npm test   # plus end to end
 ```
 
-The end-to-end tests run etude-cloudflare's real `worker.js` (expected at `../etude-cloudflare`) on a D1 stand-in over `node:sqlite`, behind a fake Access edge that implements Linked App Token. They cover the first link and a card reaching a second device of the same person, a second person's separate account, a device token refused under another identity or without one, the refusal with two people on one DSH, a refused delete that changes nothing next to a working archive, AI grading staying off, pack import from the workspace, an Ask chat from another device arriving through Sync (3.8 added `agent_conversations` and `agent_messages` to the sync log), and the local-only path without a fresh identity. `test/skill.test.mjs` checks that the skill provider is registered and that the pinned version equals `../etude-cloudflare/etude.ref`. A runtime installed by the plugin works as `ETUDE_TEST_NODE=<dataDir>/runtime/node-v24.22.2/bin/node ETUDE_TEST_ROOT=<dataDir>/runtime/etude-3.8.24`.
+The end-to-end tests run etude-cloudflare's real `worker.js` (expected at `../etude-cloudflare`) on a D1 stand-in over `node:sqlite`, behind a fake Access edge that implements Linked App Token. They cover the first link and a card reaching a second device of the same person, a second person's separate account, a device token refused under another identity or without one, the refusal with two people on one DSH, a refused delete that changes nothing next to a working archive, AI grading staying off, pack import from the workspace, an Ask chat from another device arriving through Sync (3.8 added `agent_conversations` and `agent_messages` to the sync log), and the local-only path without a fresh identity. `test/skill.test.mjs` checks that the skill provider is registered and that the pinned version equals `../etude-cloudflare/etude.ref`. A runtime installed by the plugin works as `ETUDE_TEST_NODE=<dataDir>/runtime/node-v24.22.2/bin/node ETUDE_TEST_ROOT=<dataDir>/runtime/etude-3.8.25`.
 
 ## License
 
