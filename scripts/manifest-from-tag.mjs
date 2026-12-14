@@ -15,7 +15,8 @@ if (!/^v\d+\.\d+\.\d+$/.test(tag || '') || !/^v24\.\d+\.\d+$/.test(nodeTag || ''
 // The packages src/core and src/cli import outside node:* (checked with grep at 3.1.2;
 // unpdf, sqlite-wasm and @hono/node-server are imported lazily by commands the tool denies or
 // by the browser build).
-const ROOTS = ['marked', 'ts-fsrs', 'hash-wasm', 'quickjs-emscripten']
+// fflate since 3.8.24: src/core/notion-archive.ts imports it at load (note import-notion).
+const ROOTS = ['marked', 'ts-fsrs', 'hash-wasm', 'quickjs-emscripten', 'fflate']
 
 async function sha256(url) {
   const res = await fetch(url)
