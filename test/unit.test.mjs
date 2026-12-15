@@ -164,6 +164,12 @@ const catalog = indexCatalog({
     { name: 'note db row-add', writes: true },
     { name: 'note db row-rm', writes: true, confirm: true },
     { name: 'home spread-backlog', writes: true },
+    { name: 'speech models' },
+    { name: 'speech speak' },
+    { name: 'speech transcribe' },
+    { name: 'telemetry status' },
+    { name: 'telemetry reset-id', writes: true },
+    { name: 'telemetry internal', writes: true },
   ],
 })
 
@@ -268,6 +274,17 @@ test('policy (Etude 3.8.24): databases and the backlog spread run; the side chat
   assert.throws(() => checkInvocation(catalog, ['agent', 'edit', 'c1', 'm1', 'new words'], env), /assistant/)
   assert.equal(checkInvocation(catalog, ['skill', 'list'], env).cmd.name, 'skill list')
   assert.throws(() => checkInvocation(catalog, ['skill', 'install', 'etude', '--target', 'claude'], env), /folder on this computer/)
+})
+
+test('policy (Etude 3.9): telemetry status reads; speech, install-id resets and the traffic mode stay with the user', () => {
+  const env = { cwd: tmpdir(), dataDir: '/data/.dsh/dsh-etude' }
+  assert.equal(checkInvocation(catalog, ['telemetry', 'status'], env).writes, false)
+  assert.throws(() => checkInvocation(catalog, ['telemetry', 'reset-id'], env), /install ID/)
+  assert.throws(() => checkInvocation(catalog, ['telemetry', 'reset-id', '--dry-run'], env), /install ID/)
+  assert.throws(() => checkInvocation(catalog, ['telemetry', 'internal', 'on'], env), /classified/)
+  assert.throws(() => checkInvocation(catalog, ['speech', 'models'], env), /outside AI provider/)
+  assert.throws(() => checkInvocation(catalog, ['speech', 'speak', 'hello'], env), /outside AI provider/)
+  assert.throws(() => checkInvocation(catalog, ['speech', 'transcribe', '-'], env), /outside AI provider/)
 })
 
 test('policy (Etude 3.8): note canvas batch runs adds and edits, never a delete', () => {
