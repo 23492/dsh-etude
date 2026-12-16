@@ -100,6 +100,8 @@ const catalog = indexCatalog({
     { name: 'agents', defaultVerb: 'list' },
     { name: 'folder', defaultVerb: 'list' },
     { name: 'agenda', defaultVerb: 'list' },
+    { name: 'notify', defaultVerb: 'list' },
+    { name: 'terminal', defaultVerb: 'list' },
   ],
   commands: [
     { name: 'deck list' },
@@ -170,6 +172,15 @@ const catalog = indexCatalog({
     { name: 'telemetry status' },
     { name: 'telemetry reset-id', writes: true },
     { name: 'telemetry internal', writes: true },
+    { name: 'note lecture' },
+    { name: 'notify send', writes: true },
+    { name: 'notify list' },
+    { name: 'notify read', writes: true },
+    { name: 'notify dismiss', writes: true },
+    { name: 'notify clear', writes: true },
+    { name: 'terminal list' },
+    { name: 'terminal new', writes: true },
+    { name: 'terminal close', writes: true, confirm: true },
   ],
 })
 
@@ -285,6 +296,22 @@ test('policy (Etude 3.9): telemetry status reads; speech, install-id resets and 
   assert.throws(() => checkInvocation(catalog, ['speech', 'models'], env), /outside AI provider/)
   assert.throws(() => checkInvocation(catalog, ['speech', 'speak', 'hello'], env), /outside AI provider/)
   assert.throws(() => checkInvocation(catalog, ['speech', 'transcribe', '-'], env), /outside AI provider/)
+})
+
+test('policy (Etude 3.9.3): the inbox can be read, not sent to or cleared; lectures and terminals stay with the user', () => {
+  const env = { cwd: tmpdir(), dataDir: '/data/.dsh/dsh-etude' }
+  assert.equal(checkInvocation(catalog, ['notify', 'list', '--unread'], env).writes, false)
+  assert.equal(checkInvocation(catalog, ['notify'], env).cmd.name, 'notify list')
+  assert.equal(checkInvocation(catalog, ['notify', 'read', '--all'], env).writes, true)
+  assert.throws(() => checkInvocation(catalog, ['notify', 'send', '--title', 'Hi'], env), /oldest inbox items/)
+  assert.throws(() => checkInvocation(catalog, ['notify', 'send', '--title', 'Hi', '--dry-run'], env), /oldest inbox items/)
+  assert.throws(() => checkInvocation(catalog, ['notify', 'dismiss', 'abc'], env), /cannot be brought back/)
+  assert.throws(() => checkInvocation(catalog, ['notify', 'clear'], env), /Allowed: notify list, notify read/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'lecture', '--visuals'], env), /AI key/)
+  assert.throws(() => checkInvocation(catalog, ['terminal'], env), /shells on this computer/)
+  assert.throws(() => checkInvocation(catalog, ['terminal', 'list'], env), /shells on this computer/)
+  assert.throws(() => checkInvocation(catalog, ['terminal', 'new', '--cwd', '/'], env), /shells on this computer/)
+  assert.throws(() => checkInvocation(catalog, ['terminal', 'close', '00000000-0000-0000-0000-000000000000'], env), /shells on this computer/)
 })
 
 test('policy (Etude 3.8): note canvas batch runs adds and edits, never a delete', () => {
