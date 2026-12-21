@@ -165,6 +165,21 @@ const catalog = indexCatalog({
     { name: 'skill install', writes: true },
     { name: 'note db row-add', writes: true },
     { name: 'note db row-rm', writes: true, confirm: true },
+    { name: 'note db create', writes: true },
+    { name: 'note db edit', writes: true },
+    { name: 'note db automation-add', writes: true },
+    { name: 'note db automation-edit', writes: true },
+    { name: 'note db automation-rm', writes: true, confirm: true },
+    { name: 'note db button-run', writes: true },
+    { name: 'note db import-json', writes: true },
+    { name: 'note db import-csv', writes: true },
+    { name: 'note db prop-restore', writes: true },
+    { name: 'note db prop-purge', writes: true, confirm: true },
+    { name: 'note db verify-row', writes: true },
+    { name: 'note db subitems-enable', writes: true },
+    { name: 'note db subitems-disable', writes: true },
+    { name: 'note db dependencies-enable', writes: true },
+    { name: 'note db dependencies-disable', writes: true },
     { name: 'home spread-backlog', writes: true },
     { name: 'speech models' },
     { name: 'speech speak' },
@@ -312,6 +327,59 @@ test('policy (Etude 3.9.3): the inbox can be read, not sent to or cleared; lectu
   assert.throws(() => checkInvocation(catalog, ['terminal', 'list'], env), /shells on this computer/)
   assert.throws(() => checkInvocation(catalog, ['terminal', 'new', '--cwd', '/'], env), /shells on this computer/)
   assert.throws(() => checkInvocation(catalog, ['terminal', 'close', '00000000-0000-0000-0000-000000000000'], env), /shells on this computer/)
+})
+
+test('policy (Etude 3.9.7): database structure runs; buttons, automations and JSON imports stay with the user', () => {
+  const env = { cwd: tmpdir(), dataDir: '/data/.dsh/dsh-etude' }
+  // Reversible: a soft-deleted property comes back, a verification is undone with --state unverified,
+  // sub-items and dependencies switch off again and keep their links.
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'prop-restore', 'Projects', 'estimate'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'verify-row', 'Projects', 'r1', '--prop', 'verified', '--state', 'verified', '--days', '90'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'verify-row', 'Projects', 'r1', '--state', 'unverified'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'subitems-enable', 'Projects'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'subitems-disable', 'Projects'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'dependencies-enable', 'Projects', '--shift-mode', 'shift_overlapping'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'dependencies-disable', 'Projects'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'subitems-enable', 'Projects', '--dry-run'], env).writes, false)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'import-csv', 'Projects', '--csv', 'Name\nA'], env).writes, true)
+
+  // Irreversible or acting beyond the change asked for: refused, also as a dry run.
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'button-run', 'Projects', 'r1', '--prop', 'action'], env), /confirmation step/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'button-run', 'Projects', 'r1', '--prop', 'action', '--confirm'], env), /confirmation step/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'button-run', 'Projects', '--prop', 'action', '--dry-run'], env), /confirmation step/)
+  const rule = JSON.stringify({ triggers: [{ type: 'page_added' }], actions: [{ type: 'archive_row' }] })
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'automation-add', 'Projects', '--name', 'Auto', '--data', rule], env), /automation-rm is irreversible/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'automation-add', 'Projects', '--data', rule, '--dry-run'], env), /automation-rm is irreversible/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'automation-edit', 'Projects', 'a1', '--data', '{"enabled":false}'], env), /user's automations/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'automation-rm', 'Projects', 'a1', '--yes'], env), /irreversible/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'prop-purge', 'Projects', 'estimate', '--yes'], env), /irreversible/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'import-json', 'Projects', '--json', '-'], { ...env, stdin: '{}' }), /replaces the whole database/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'import-json', 'Projects', '--json', '{}', '--mode', 'merge'], env), /replaces the whole database/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'import-json', 'Projects', '--json-file', 'db.json'], env), /replaces the whole database/)
+})
+
+test('policy (Etude 3.9.7): note db edit and create cannot set automations through --data', () => {
+  const env = { cwd: tmpdir(), dataDir: '/data/.dsh/dsh-etude' }
+  const rules = { automations: [{ id: 'a1', enabled: true, triggers: [{ type: 'page_added' }], actions: [{ type: 'archive_row' }] }] }
+  // The settings the agent may change still run.
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'edit', 'Projects', '--data', '{"description":"This quarter"}'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'edit', 'Projects', '--data={"locked":false}'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'edit', 'Projects', '--data', '-'], { ...env, stdin: '{"description":"x"}' }).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'create', 'Projects', '--template', 'tasks'], env).writes, true)
+  assert.equal(checkInvocation(catalog, ['note', 'db', 'create', 'Library', '--data', '{"version":1,"automations":[]}'], env).writes, true)
+  // Adding, replacing or clearing the rules is refused in every form of --data.
+  for (const value of [rules, { automations: [] }, { automations: null }, { description: 'x', automations: [] }]) {
+    const json = JSON.stringify(value)
+    assert.throws(() => checkInvocation(catalog, ['note', 'db', 'edit', 'Projects', '--data', json], env), /with automations/, json)
+    assert.throws(() => checkInvocation(catalog, ['note', 'db', 'edit', 'Projects', `--data=${json}`], env), /with automations/, json)
+    assert.throws(() => checkInvocation(catalog, ['note', 'db', 'edit', 'Projects', '--data', '-'], { ...env, stdin: json }), /with automations/, json)
+  }
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'create', 'Library', '--data', JSON.stringify({ version: 1, ...rules })], env), /with automations/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'create', 'Library', '--data', '-'], { ...env, stdin: JSON.stringify(rules) }), /with automations/)
+  // --data that is not a JSON object fails closed instead of reaching Etude unchecked.
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'edit', 'Projects', '--data', 'not json'], env), /JSON object/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'edit', 'Projects', '--data', '[]'], env), /JSON object/)
+  assert.throws(() => checkInvocation(catalog, ['note', 'db', 'edit', 'Projects', '--data'], env), /JSON object/)
 })
 
 test('policy (Etude 3.8): note canvas batch runs adds and edits, never a delete', () => {
